@@ -1,0 +1,57 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+*.egg-info/
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Data
+data/raw/*.csv
+!data/raw/.gitkeep
+!data/raw/winequality.csv
+data/processed/
+
+# Models
+models/*.joblib
+!models/.gitkeep
+
+# Reports
+reports/figures/*.png
+reports/metrics/*.csv
+reports/metrics/*.json
+reports/metrics/*.md
+reports/generated_reports/
+!reports/.gitkeep
+
+# Logs
+*.log
+
+# Docker
+.docker/
+
+# Environment
+.env
+.env.local
+
+# Frontend build (if any)
+frontend/node_modules/
+frontend/dist/
+frontend/build/

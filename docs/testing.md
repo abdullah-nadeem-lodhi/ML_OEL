@@ -9,19 +9,21 @@ tests/
 ├── test_feature_engineer.py # FeatureEngineer unit tests
 ├── test_model_trainer.py    # ModelTrainer unit tests
 ├── test_evaluator.py        # Evaluator unit tests
-└── test_pipeline.py         # MLPipeline integration tests
+├── test_pipeline.py         # MLPipeline integration tests
+└── test_api.py              # FastAPI workflow and validation tests
 ```
 
 ## Test Coverage
 
-| Module | Tests | Coverage |
+| Module | Tests | Test scope |
 |--------|-------|----------|
-| DataHandler | 21 | 100% |
-| FeatureEngineer | 24 | 100% |
-| ModelTrainer | 26 | 100% |
-| Evaluator | 23 | 100% |
-| MLPipeline | 9 | Integration |
-| **Total** | **103** | **~95%** |
+| DataHandler | 22 | Validation, preprocessing, bundled data loading, and splitting |
+| FeatureEngineer | 24 | Transformations, feature selection, and persistence |
+| ModelTrainer | 27 | Training, metrics, tuning, and persistence |
+| Evaluator | 23 | Metrics, comparison, and report generation |
+| MLPipeline | 9 | End-to-end pipeline integration |
+| API | 13 | Dashboard summary, endpoint integration, training history, and error handling |
+| **Total** | **118** | Full suite |
 
 ## Running Tests
 
@@ -236,12 +238,19 @@ pytest tests/ -v -m "not slow"
 
 ## Test Results
 
-### Latest Run (2026-12-04)
+### Final Run (2026-12-06)
 ```
-====================== 103 passed, 11 warnings in 33.73s ======================
+118 passed
 ```
 
-All tests passing with only convergence warnings from MLP (expected, max_iter=200).
+The MLP-specific test asserts loss and validation-score history. The API tests use isolated
+temporary directories to exercise upload/preview, EDA image generation, regression,
+classification and clustering train/evaluation workflows, comparison, prediction, artifact
+downloads, dashboard summary data, and invalid input handling.
+
+The browser-driven custom CSV workflow was also exercised against the running application:
+upload, inspect, preprocess, train, compare, evaluate, predict, and custom artifact export
+endpoints all used actual backend responses.
 
 ## Continuous Integration
 

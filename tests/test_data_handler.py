@@ -202,6 +202,19 @@ class TestLoadDatasets:
         assert len(df) == 2
         assert 'wine_quality' in data_handler._datasets
 
+    @patch('src.data_handler.fetch_ucirepo')
+    def test_load_bundled_wine_quality_without_network(self, mock_fetch, data_handler):
+        packaged = pd.DataFrame({
+            'feature': [1.0, 2.0],
+            'quality': [5, 6],
+        })
+        packaged.to_csv(data_handler.data_dir / 'winequality.csv', index=False)
+
+        loaded = data_handler.load_wine_quality()
+
+        pd.testing.assert_frame_equal(loaded, packaged)
+        mock_fetch.assert_not_called()
+
     def test_load_breast_cancer(self, data_handler):
         """Test loading breast cancer dataset."""
         df = data_handler.load_breast_cancer()

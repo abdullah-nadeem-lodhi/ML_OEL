@@ -157,6 +157,14 @@ class ModelTrainer:
             except TypeError:
                 pass  # Model doesn't support random_state
 
+        if model_name == 'svm':
+            params.setdefault('probability', True)
+        if model_name == 'mlp':
+            params.setdefault('max_iter', 500)
+            params.setdefault('early_stopping', True)
+            params.setdefault('validation_fraction', 0.1)
+            params.setdefault('n_iter_no_change', 20)
+
         try:
             return model_class(**params)
         except Exception as e:
@@ -353,11 +361,11 @@ class ModelTrainer:
         model = self.trained_models[model_name]
 
         if model_name == 'kmeans':
-            labels = model.labels_
-            metrics = {
-                'inertia': model.inertia_,
-                'silhouette': silhouette_score(X, labels),
-            }
+            labels = model.predict(X)
+            n_clusters = len(np.unique(labels))
+            metrics = {'inertia': model.inertia_}
+            if 1 < n_clusters < len(labels):
+                metrics['silhouette'] = silhouette_score(X, labels)
         elif model_name == 'pca':
             metrics = {
                 'explained_variance_ratio': model.explained_variance_ratio_.tolist(),

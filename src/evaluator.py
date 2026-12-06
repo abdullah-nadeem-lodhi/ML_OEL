@@ -338,7 +338,10 @@ class Evaluator:
             report.append(f"- **{metric}**: {value:.4f}")
 
         report.append("\n## All Models Comparison:")
-        report.append(comparison_df.to_markdown())
+        comparison_text = "\n".join(
+            line.rstrip() for line in comparison_df.to_string().splitlines()
+        )
+        report.append(f"```text\n{comparison_text}\n```")
 
         report_text = "\n".join(report)
         path = self.reports_dir / f"{dataset_name}_evaluation_report.md"

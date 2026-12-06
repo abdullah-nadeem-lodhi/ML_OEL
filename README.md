@@ -22,10 +22,12 @@ This project implements a complete ML pipeline for three classic datasets:
 - **Comprehensive Evaluation**: MAE, MSE, RMSE, R², Accuracy, Precision, Recall, F1, ROC-AUC, Silhouette Score
 - **Visualizations**: Distributions, correlations, confusion matrices, ROC curves, regression plots, cluster visualizations, PCA analysis
 - **Exception Handling**: Custom exception hierarchy for all failure modes
-- **Unit Testing**: 100+ pytest tests covering all components
+- **Unit and API Testing**: pytest coverage for core components, end-to-end API routes, and error handling
+- **Dynamic Datasets**: CSV upload, inspection, custom preprocessing, training, and prediction
 - **API Server**: FastAPI with prediction endpoints
 - **Docker Support**: Containerized deployment
 - **Reproducibility**: Fixed random seeds, explicit dependencies, model persistence
+- **Offline dataset**: The combined UCI Wine Quality CSV is included for repeatable loading
 
 ## Installation
 
@@ -36,21 +38,19 @@ pip install -r requirements.txt
 ## Quick Start
 
 ```bash
+# Install dependencies
+python -m pip install -r requirements.txt
+
 # Run all pipelines
-python run.py run --dataset all
+python run.py run --dataset all --no-viz --save models/ml_pipeline.joblib
 
-# Run specific pipeline
-python run.py run --dataset wine_quality
-
-# Run with hyperparameter tuning
-python run.py run --dataset all --tune
-
-# Start API server
+# Start API server and frontend
 python run.py api
-
-# Test trained model
-python run.py predict --model-path models/ml_pipeline.joblib --dataset wine_quality
 ```
+
+Open the application at <http://localhost:8000/app/> and the interactive API docs at
+<http://localhost:8000/docs>. If `models/ml_pipeline.joblib` exists, the API loads it;
+otherwise it trains and saves the predefined pipelines on startup.
 
 ## Project Structure
 
@@ -58,6 +58,7 @@ python run.py predict --model-path models/ml_pipeline.joblib --dataset wine_qual
 ML-Predictive-Analytics/
 ├── data/
 │   ├── raw/
+│   │   └── winequality.csv
 │   └── processed/
 ├── src/
 │   ├── __init__.py
@@ -79,13 +80,23 @@ ML-Predictive-Analytics/
 │   ├── test_feature_engineer.py
 │   ├── test_model_trainer.py
 │   ├── test_evaluator.py
-│   └── test_pipeline.py
+│   ├── test_pipeline.py
+│   └── test_api.py
+├── frontend/
+│   ├── index.html
+│   ├── app.js
+│   └── styles.css
 ├── api/
 │   └── main.py
 ├── docs/
 │   ├── architecture.md
 │   ├── methodology.md
-│   └── testing.md
+│   ├── testing.md
+│   ├── api.md
+│   ├── deployment.md
+│   ├── experiment-results.md
+│   ├── diagrams/
+│   └── report/
 ├── requirements.txt
 ├── README.md
 ├── .gitignore
@@ -111,7 +122,8 @@ ML-Predictive-Analytics/
 - All preprocessing fitted only on training data
 - Scikit-learn Pipelines and ColumnTransformers used
 - Stratified splitting for classification
-- No test data used during feature engineering
+- Imputers, encoders, scalers, outlier bounds, and feature selection are fitted only on training rows
+- Test rows are transformed using the training-fitted preprocessor and held out for evaluation
 
 ## Algorithms
 
@@ -138,7 +150,7 @@ ML-Predictive-Analytics/
 | Algorithm | Use Case |
 |-----------|----------|
 | K-Means | Centroid-based clustering |
-| PCA | Dimensionality reduction, visualization |
+| PCA | Dimensionality reduction and visualization (not ranked as a clustering algorithm) |
 
 ## Evaluation Metrics
 
@@ -171,32 +183,17 @@ curl http://localhost:8000/health
 # List datasets
 curl http://localhost:8000/datasets
 
-# Make prediction
-curl -X POST http://localhost:8000/predict \
-  -H "Content-Type: application/json" \
-  -d '{
-    "dataset_name": "wine_quality",
-    "features": [{
-      "fixed acidity": 7.0,
-      "volatile acidity": 0.5,
-      "citric acid": 0.2,
-      "residual sugar": 2.0,
-      "chlorides": 0.05,
-      "free sulfur dioxide": 10,
-      "total sulfur dioxide": 30,
-      "density": 0.995,
-      "pH": 3.2,
-      "sulphates": 0.5,
-      "alcohol": 10.0
-    }]
-  }'
+# Open interactive API documentation
+start http://localhost:8000/docs
 ```
+
+See [API reference](docs/api.md) for all endpoints and request shapes.
 
 ## Testing
 
 ```bash
 # Run all tests
-pytest tests/ -v
+python -m pytest -q
 
 # Run with coverage
 pytest tests/ --cov=src --cov-report=html
@@ -212,45 +209,29 @@ docker build -t ml-predictive-analytics .
 docker run -p 8000:8000 ml-predictive-analytics
 ```
 
-## Results
+## Verified Experiment Results
 
-### Wine Quality (Regression)
-| Model | MAE | MSE | RMSE | R² |
-|-------|-----|-----|------|-----|
-| Linear Regression | 0.52 | 0.43 | 0.66 | 0.59 |
-| Decision Tree | 0.47 | 0.39 | 0.62 | 0.64 |
-| Random Forest | 0.42 | 0.30 | 0.55 | 0.72 |
-| MLP | 0.51 | 0.41 | 0.64 | 0.61 |
+Results use a fixed 80/20 split (random state 42), with stratification for classification.
+Preprocessing is fitted on training rows only. Full model metrics and MLP training histories
+are recorded in [experiment-results.md](docs/experiment-results.md).
 
-**Best: Random Forest** (R² = 0.72)
+| Dataset / task | Best tested result |
+|---|---|
+| Wine Quality regression (6,497 rows) | Random Forest: MAE 0.438185, RMSE 0.610046, R² 0.496097 |
+| Breast Cancer classification (569 rows) | Logistic Regression and SVM: accuracy/F1 0.982456 |
+| Iris clustering (150 rows) | K-Means held-out silhouette 0.462088 |
 
-### Breast Cancer (Classification)
-| Model | Accuracy | Precision | Recall | F1 | ROC-AUC |
-|-------|----------|-----------|--------|-----|---------|
-| Logistic Regression | 0.98 | 0.98 | 0.98 | 0.98 | 0.99 |
-| SVM | 0.97 | 0.97 | 0.97 | 0.97 | 0.99 |
-| KNN | 0.96 | 0.96 | 0.96 | 0.96 | 0.98 |
-| Naive Bayes | 0.95 | 0.95 | 0.95 | 0.95 | 0.99 |
-| Decision Tree | 0.93 | 0.93 | 0.93 | 0.93 | 0.97 |
-| Random Forest | 0.97 | 0.97 | 0.97 | 0.97 | 0.99 |
-| MLP | 0.97 | 0.97 | 0.97 | 0.97 | 0.99 |
-
-**Best: Logistic Regression** (F1 = 0.98)
-
-### Iris (Clustering)
-| Model | Silhouette | Inertia |
-|-------|-----------|---------|
-| K-Means (k=3) | 0.55 | 78.9 |
-| PCA (2 comp) | - | - |
-
-**Best: K-Means** (Silhouette = 0.55)
+Neural models are scikit-learn MLP estimators trained with Adam, an internal 10% validation
+split, early stopping, and recorded loss curves. They are genuine neural networks, not aliases
+for conventional estimators. Results describe one reproducible split, not a generalization
+guarantee.
 
 ## Known Limitations
 
-1. **Wine Quality**: Small dataset (1,599 samples), R² values moderate
-2. **MLP Convergence**: Default max_iter=200 may not converge for complex problems
-3. **API**: Requires pre-trained pipeline loaded from disk
-4. **Docker**: Large image size due to ML dependencies
+1. **Generalization**: Results are a single fixed split; research use should include cross-validation and external validation.
+2. **Neural networks**: MLP configuration can be tuned for a particular dataset.
+3. **Persistence**: Custom datasets and trained models use server-local storage; production needs a persistent volume.
+4. **Deployment**: No live cloud deployment is configured; see [deployment guide](docs/deployment.md).
 
 ## Future Improvements
 

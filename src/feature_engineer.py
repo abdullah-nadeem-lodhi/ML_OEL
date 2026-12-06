@@ -16,6 +16,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.feature_selection import SelectKBest, f_regression, f_classif, mutual_info_regression, mutual_info_classif
 from sklearn.decomposition import PCA
 from sklearn.base import BaseEstimator, TransformerMixin
+from sklearn.impute import SimpleImputer
 
 from .exceptions import PreprocessingError, ScalingError, EncodingError, FeatureSelectionError, DataLeakageError
 
@@ -42,24 +43,49 @@ class OutlierClipper(BaseEstimator, TransformerMixin):
         self.method = method
         self.threshold = threshold
         self.bounds_: Dict[str, Tuple[float, float]] = {}
+        self.column_indices_: Dict[str, int] = {}
 
     def fit(self, X: pd.DataFrame, y: Optional[pd.Series] = None):
+        if isinstance(X, pd.DataFrame):
+            numeric_columns = list(X.select_dtypes(include=[np.number]).columns)
+            for index, col in enumerate(numeric_columns):
+                self.column_indices_[col] = index
+                values = X[col]
+                if self.method == 'iqr':
+                    Q1 = values.quantile(0.25)
+                    Q3 = values.quantile(0.75)
+                    IQR = Q3 - Q1
+                    lower = Q1 - self.threshold * IQR
+                    upper = Q3 + self.threshold * IQR
+                    self.bounds_[col] = (lower, upper)
+            return self
+
         if self.method == 'iqr':
-            for col in X.select_dtypes(include=[np.number]).columns:
-                Q1 = X[col].quantile(0.25)
-                Q3 = X[col].quantile(0.75)
+            array = np.asarray(X)
+            for index in range(array.shape[1]):
+                col = str(index)
+                self.column_indices_[col] = index
+                values = array[:, index]
+                Q1 = np.nanquantile(values, 0.25)
+                Q3 = np.nanquantile(values, 0.75)
                 IQR = Q3 - Q1
-                lower = Q1 - self.threshold * IQR
-                upper = Q3 + self.threshold * IQR
-                self.bounds_[col] = (lower, upper)
+                self.bounds_[col] = (Q1 - self.threshold * IQR, Q3 + self.threshold * IQR)
         return self
 
-    def transform(self, X: pd.DataFrame) -> pd.DataFrame:
-        X = X.copy()
+    def transform(self, X):
+        if isinstance(X, pd.DataFrame):
+            result = X.copy()
+            for col, (lower, upper) in self.bounds_.items():
+                if col in result.columns:
+                    result[col] = result[col].clip(lower, upper)
+            return result
+
+        result = np.asarray(X).copy()
         for col, (lower, upper) in self.bounds_.items():
-            if col in X.columns:
-                X[col] = X[col].clip(lower, upper)
-        return X
+            index = self.column_indices_.get(col)
+            if index is not None and index < result.shape[1]:
+                result[:, index] = np.clip(result[:, index], lower, upper)
+        return result
 
 
 class FeatureEngineer:
@@ -124,6 +150,7 @@ class FeatureEngineer:
 
         if numeric_features:
             numeric_steps = []
+            numeric_steps.append(('imputer', SimpleImputer(strategy='median')))
             if self.config.handle_outliers:
                 numeric_steps.append(('outlier_clipper', OutlierClipper(
                     method=self.config.outlier_method,
@@ -135,6 +162,7 @@ class FeatureEngineer:
 
         if categorical_features:
             categorical_pipeline = Pipeline([
+                ('imputer', SimpleImputer(strategy='most_frequent')),
                 ('encoder', self._get_encoder())
             ])
             transformers.append(('categorical', categorical_pipeline, categorical_features))

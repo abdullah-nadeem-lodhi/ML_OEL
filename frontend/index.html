@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ML Predictive Analytics</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+    <header class="header">
+        <div class="header-content">
+            <h1 class="logo">ML Predictive Analytics</h1>
+            <nav class="nav">
+                <a href="#dashboard" class="nav-link active" data-page="dashboard">Dashboard</a>
+                <a href="#datasets" class="nav-link" data-page="datasets">Datasets</a>
+                <a href="#datasets" class="nav-link" data-page="datasets" onclick="switchTab('inspect')">Dataset Inspection</a>
+                <a href="#pipeline" class="nav-link" data-page="pipeline">Pipeline</a>
+                <a href="#results" class="nav-link" data-page="results" onclick="loadResultsPage()">Model Comparison</a>
+                <a href="#results" class="nav-link" data-page="results">Results &amp; Evaluation</a>
+                <a href="#results" class="nav-link" data-page="results" onclick="loadResultsPage()">Model Export</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main">
+        <!-- Dashboard Page -->
+        <section id="dashboard-page" class="page active">
+            <div class="page-header">
+                <h2>Dashboard</h2>
+                <p class="page-subtitle">Overview of ML pipelines and model performance</p>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">📊</div>
+                    <div class="stat-content">
+                        <h3 id="stat-datasets">3</h3>
+                        <p>Datasets</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🤖</div>
+                    <div class="stat-content">
+                        <h3 id="stat-models">13</h3>
+                        <p>Models Available</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">✅</div>
+                    <div class="stat-content">
+                        <h3 id="stat-trained">0</h3>
+                        <p>Models Trained</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📈</div>
+                    <div class="stat-content">
+                        <h3 id="stat-task-count">0</h3>
+                        <p>Task Types Evaluated</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dashboard-grid">
+                <div class="card">
+                    <h3>Predefined Datasets</h3>
+                    <div class="dataset-cards" id="dashboard-predefined-datasets"></div>
+                </div>
+                <div class="card">
+                    <h3>Quick Actions</h3>
+                    <div class="quick-actions">
+                        <button class="btn btn-primary" onclick="navigateTo('datasets')">Load Dataset</button>
+                        <button class="btn btn-secondary" onclick="navigateTo('pipeline')">Run Pipeline</button>
+                        <button class="btn btn-secondary" onclick="navigateTo('results')">View Results</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Datasets Page -->
+        <section id="datasets-page" class="page">
+            <div class="page-header">
+                <h2>Datasets</h2>
+                <p class="page-subtitle">Load predefined datasets or upload custom CSV files</p>
+            </div>
+
+            <div class="datasets-tabs">
+                <button class="tab-btn active" data-tab="predefined">Predefined</button>
+                <button class="tab-btn" data-tab="custom">Custom Upload</button>
+                <button class="tab-btn" data-tab="inspect">Inspect &amp; EDA</button>
+            </div>
+
+            <!-- Predefined Datasets Tab -->
+            <div id="predefined-tab" class="tab-content active">
+                <div class="dataset-cards" id="predefined-datasets"></div>
+            </div>
+
+            <!-- Custom Upload Tab -->
+            <div id="custom-tab" class="tab-content">
+                <div class="upload-area" id="upload-area">
+                    <div class="upload-icon">📁</div>
+                    <h3>Upload CSV Dataset</h3>
+                    <p>Drag and drop a CSV file or click to browse</p>
+                    <input type="file" id="file-input" accept=".csv" hidden>
+                    <button class="btn btn-primary" onclick="document.getElementById('file-input').click()">Choose File</button>
+                    <p class="upload-hint">Max 50MB • Supports comma, semicolon, tab, or pipe separators</p>
+                </div>
+                <div id="upload-progress" class="progress-container hidden">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progress-fill"></div>
+                    </div>
+                    <p id="progress-text">Uploading...</p>
+                </div>
+                <div id="upload-result" class="upload-result hidden"></div>
+                <h3>Uploaded Datasets</h3>
+                <div class="dataset-cards" id="custom-datasets"></div>
+            </div>
+
+            <!-- Inspect & EDA Tab -->
+            <div id="inspect-tab" class="tab-content">
+                <div class="inspect-panel">
+                    <div class="inspect-controls">
+                        <select id="inspect-dataset" class="form-select">
+                            <option value="">Select a dataset</option>
+                        </select>
+                        <button class="btn btn-primary" id="inspect-btn">Load Preview</button>
+                    </div>
+                    <div id="inspect-result" class="hidden"></div>
+                    <div id="eda-section" class="hidden">
+                        <h3>Exploratory Data Analysis</h3>
+                        <div class="eda-options" id="eda-options">
+                            <label class="checkbox-label">
+                                <input type="checkbox" name="viz" value="distributions" checked> Distributions
+                            </label>
+                            <label class="checkbox-label">
+                                <input type="checkbox" name="viz" value="correlation" checked> Correlation Heatmap
+                            </label>
+                            <label class="checkbox-label">
+                                <input type="checkbox" name="viz" value="boxplots" checked> Boxplots
+                            </label>
+                            <label class="checkbox-label">
+                                <input type="checkbox" name="viz" value="pairplot"> Pairplot
+                            </label>
+                            <label class="checkbox-label">
+                                <input type="checkbox" name="viz" value="target_dist"> Target Distribution
+                            </label>
+                        </div>
+                        <button class="btn btn-primary" id="generate-eda-btn">Generate Visualizations</button>
+                        <div id="eda-results" class="eda-results"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Pipeline Page -->
+        <section id="pipeline-page" class="page">
+            <div class="page-header">
+                <h2>ML Pipeline</h2>
+                <p class="page-subtitle">Configure and run machine learning pipelines</p>
+            </div>
+
+            <div class="pipeline-steps">
+                <!-- Step 1: Dataset & Task Selection -->
+                <div class="step active" data-step="1">
+                    <div class="step-header">
+                        <div class="step-number">1</div>
+                        <h3>Dataset &amp; Task Selection</h3>
+                    </div>
+                    <div class="step-content">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Dataset</label>
+                                <select id="step1-dataset" class="form-select">
+                                    <option value="">Select a dataset...</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Task Type</label>
+                                <select id="step1-task-type" class="form-select">
+                                    <option value="">Select task type...</option>
+                                    <option value="regression">Regression</option>
+                                    <option value="classification">Classification</option>
+                                    <option value="clustering">Clustering</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-row" id="target-column-row">
+                            <div class="form-group">
+                                <label>Target Column</label>
+                                <select id="step1-target-column" class="form-select">
+                                    <option value="">Select target column...</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="step-navigation">
+                            <button class="btn btn-primary" id="step1-next">Next: Preprocessing</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 2: Preprocessing Configuration -->
+                <div class="step" data-step="2">
+                    <div class="step-header">
+                        <div class="step-number">2</div>
+                        <h3>Preprocessing Configuration</h3>
+                    </div>
+                    <div class="step-content">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Feature Columns (optional)</label>
+                                <select id="step2-feature-columns" class="form-select" multiple size="5">
+                                    <option value="">Auto-detect from dataset</option>
+                                </select>
+                                <small>Hold Ctrl/Cmd to select multiple. Leave empty to use all except target.</small>
+                            </div>
+                            <div class="form-group">
+                                <label>Exclude Columns (optional)</label>
+                                <select id="step2-exclude-columns" class="form-select" multiple size="5">
+                                </select>
+                                <small>Columns to exclude from features</small>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Scaling Method</label>
+                                <select id="step2-scaling" class="form-select">
+                                    <option value="standard">StandardScaler</option>
+                                    <option value="minmax">MinMaxScaler</option>
+                                    <option value="robust">RobustScaler</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Encoding Method</label>
+                                <select id="step2-encoding" class="form-select">
+                                    <option value="onehot">OneHotEncoder</option>
+                                    <option value="ordinal">OrdinalEncoder</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group" id="feature-selection-control">
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="step2-feature-selection"> Enable Feature Selection
+                            </label>
+                        </div>
+                        <div id="feature-selection-options" class="hidden">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Selection Method</label>
+                                    <select id="step2-selection-method" class="form-select">
+                                        <option value="f_regression">F-Regression</option>
+                                        <option value="f_classif">F-Classification</option>
+                                        <option value="mutual_info">Mutual Information</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Features to Select</label>
+                                    <input type="number" id="step2-n-features" class="form-input" value="10" min="1">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="step2-handle-outliers" checked> Handle Outliers
+                                </label>
+                            </div>
+                            <div class="form-group">
+                                <label>Outlier Method</label>
+                                <select id="step2-outlier-method" class="form-select">
+                                    <option value="iqr">IQR</option>
+                                    <option value="zscore">Z-Score</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Threshold</label>
+                                <input type="number" id="step2-outlier-threshold" class="form-input" value="1.5" min="0.5" max="5" step="0.1">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Test Size</label>
+                                <input type="number" id="step2-test-size" class="form-input" value="0.2" min="0.1" max="0.5" step="0.05">
+                            </div>
+                            <div class="form-group">
+                                <label>Random State</label>
+                                <input type="number" id="step2-random-state" class="form-input" value="42" min="0">
+                            </div>
+                            <div class="form-group">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="step2-stratify" checked> Stratify Split
+                                </label>
+                            </div>
+                        </div>
+                        <div class="step-navigation">
+                            <button class="btn btn-secondary" id="step2-prev">Back</button>
+                            <button class="btn btn-primary" id="step2-next">Next: Model Selection</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 3: Model Selection & Training -->
+                <div class="step" data-step="3">
+                    <div class="step-header">
+                        <div class="step-number">3</div>
+                        <h3>Model Selection &amp; Training</h3>
+                    </div>
+                    <div class="step-content">
+                        <div id="step3-model-selection" class="model-selection"></div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="step3-tune-hyperparams"> Hyperparameter Tuning
+                                </label>
+                            </div>
+                            <div class="form-group hidden" id="tune-options">
+                                <label>Search Method</label>
+                                <select id="step3-search-method" class="form-select">
+                                    <option value="grid">Grid Search</option>
+                                    <option value="random">Random Search</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-row hidden" id="tune-options-2">
+                            <div class="form-group">
+                                <label>CV Folds</label>
+                                <input type="number" id="step3-cv-folds" class="form-input" value="5" min="2" max="10">
+                            </div>
+                            <div class="form-group">
+                                <label>Iterations (Random)</label>
+                                <input type="number" id="step3-n-iters" class="form-input" value="20" min="5" max="100">
+                            </div>
+                        </div>
+                        <div class="step-navigation">
+                            <button class="btn btn-secondary" id="step3-prev">Back</button>
+                            <button class="btn btn-primary" id="step3-train">Train Models</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 4: Results -->
+                <div class="step" data-step="4">
+                    <div class="step-header">
+                        <div class="step-number">4</div>
+                        <h3>Results &amp; Evaluation</h3>
+                    </div>
+                    <div class="step-content">
+                        <div id="step4-results"></div>
+                        <div class="step-navigation">
+                            <button class="btn btn-secondary" id="step4-prev">Back</button>
+                            <button class="btn btn-primary" onclick="navigateTo('results')">View Full Results</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Results Page -->
+        <section id="results-page" class="page">
+            <div class="page-header">
+                <h2>Results</h2>
+                <p class="page-subtitle">Model comparison, evaluation metrics, and visualizations</p>
+            </div>
+
+            <div class="results-controls">
+                <select id="results-dataset" class="form-select">
+                    <option value="">Select a dataset</option>
+                </select>
+                <select id="results-model" class="form-select">
+                    <option value="">Select a model</option>
+                </select>
+            </div>
+
+            <div id="results-content" class="hidden">
+                <div class="results-summary">
+                    <div class="best-model-badge">
+                        <span class="badge-label">Best Model</span>
+                        <span id="best-model-name" class="badge-value">-</span>
+                    </div>
+                    <div class="best-model-badge">
+                        <span class="badge-label">Primary Metric</span>
+                        <span id="best-model-score" class="badge-value">-</span>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>Model Comparison</h3>
+                    <div id="comparison-table" class="table-container"></div>
+                    <div class="download-buttons">
+                        <button class="btn btn-secondary" onclick="downloadComparison()">Download CSV</button>
+                        <button class="btn btn-secondary" onclick="downloadReport()">Download Report</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>Detailed Evaluation</h3>
+                    <div id="evaluation-details"></div>
+                </div>
+
+                <div class="card">
+                    <h3>Visualizations</h3>
+                    <div id="visualizations-grid" class="visualizations-grid"></div>
+                </div>
+
+                <div class="card">
+                    <h3>Predictions</h3>
+                    <form class="prediction-form" id="prediction-form">
+                        <textarea class="form-textarea" placeholder='Enter features as JSON array: [{"feature1": 1.0, "feature2": 2.0}]' rows="4"></textarea>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Model</label>
+                                <select class="form-select" id="prediction-model">
+                                    <option value="">Use best model</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Predict</button>
+                    </form>
+                    <div id="prediction-results" class="prediction-results hidden">
+                        <pre id="prediction-output"></pre>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <p>ML Predictive Analytics — Professional ML Pipeline System</p>
+    </footer>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>

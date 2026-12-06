@@ -124,13 +124,14 @@ class MLPipeline:
         if self.config.save_models:
             for model_name in self.model_trainer.REGRESSION_MODELS.keys():
                 if model_name in self.model_trainer.trained_models:
-                    path = self.model_trainer.save_model(model_name)
+                    model_path = self.model_trainer.models_dir / f"{model_name}_wine_quality.joblib"
+                    path = self.model_trainer.save_model(model_name, str(model_path))
                     model_paths[model_name] = path
 
         # Save feature engineer
         fe_path = None
         if self.config.save_models:
-            fe_path = "models/feature_engineer_wine.joblib"
+            fe_path = str(self.model_trainer.models_dir / "feature_engineer_wine_quality.joblib")
             self.feature_engineer.save(fe_path)
 
         # Save comparison
@@ -216,13 +217,14 @@ class MLPipeline:
         if self.config.save_models:
             for model_name in self.model_trainer.CLASSIFICATION_MODELS.keys():
                 if model_name in self.model_trainer.trained_models:
-                    path = self.model_trainer.save_model(model_name)
+                    model_path = self.model_trainer.models_dir / f"{model_name}_breast_cancer.joblib"
+                    path = self.model_trainer.save_model(model_name, str(model_path))
                     model_paths[model_name] = path
 
         # Save feature engineer
         fe_path = None
         if self.config.save_models:
-            fe_path = "models/feature_engineer_cancer.joblib"
+            fe_path = str(self.model_trainer.models_dir / "feature_engineer_breast_cancer.joblib")
             self.feature_engineer.save(fe_path)
 
         # Save comparison
@@ -299,18 +301,22 @@ class MLPipeline:
         if self.config.save_models:
             for model_name in ['kmeans', 'pca']:
                 if model_name in self.model_trainer.trained_models:
-                    path = self.model_trainer.save_model(model_name)
+                    model_path = self.model_trainer.models_dir / f"{model_name}_iris.joblib"
+                    path = self.model_trainer.save_model(model_name, str(model_path))
                     model_paths[model_name] = path
 
         # Save feature engineer
         fe_path = None
         if self.config.save_models:
-            fe_path = "models/feature_engineer_iris.joblib"
+            fe_path = str(self.model_trainer.models_dir / "feature_engineer_iris.joblib")
             self.feature_engineer.save(fe_path)
 
         # Save comparison
         if self.config.save_reports:
             self.evaluator.save_comparison(comparison_df, "iris_comparison.csv")
+            self.evaluator.generate_report(
+                "iris", "clustering", comparison_df, best_model, best_metrics
+            )
 
         pipeline_results = PipelineResults(
             dataset_name='iris',
@@ -568,11 +574,14 @@ class MLPipeline:
         if model_name is None:
             model_name = self.results[dataset_name].best_model
 
-        # Load model if needed
-        if model_name not in self.model_trainer.trained_models:
-            model_path = self.results[dataset_name].model_paths.get(model_name)
-            if model_path:
-                self.model_trainer.load_model(model_name, model_path)
+        # A model name can exist in several task registries, so load the dataset's artifact.
+        model_path = self.results[dataset_name].model_paths.get(model_name)
+        if model_path:
+            if not Path(model_path).exists():
+                raise PipelineError(f"Model artifact not found: {model_path}")
+            self.model_trainer.load_model(model_name, model_path)
+        elif model_name not in self.model_trainer.trained_models:
+            raise PipelineError(f"Model '{model_name}' is not available for {dataset_name}")
 
         return self.model_trainer.predict(model_name, X_transformed)
 

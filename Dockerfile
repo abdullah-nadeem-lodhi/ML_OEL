@@ -15,6 +15,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy source code
 COPY src/ ./src/
 COPY api/ ./api/
+COPY frontend/ ./frontend/
+COPY data/ ./data/
 COPY models/ ./models/
 COPY reports/ ./reports/
 COPY run.py .

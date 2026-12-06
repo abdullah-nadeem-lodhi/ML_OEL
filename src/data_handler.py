@@ -47,17 +47,18 @@ class DataHandler:
         self._dataset_info: Dict[str, DatasetInfo] = {}
 
     def load_wine_quality(self) -> pd.DataFrame:
-        """Load Wine Quality dataset from UCI repository."""
-        try:
-            # Try to fetch from UCI first
-            wine_quality = fetch_ucirepo(id=186)
-            df = pd.DataFrame(wine_quality.data.features)
-            df['quality'] = wine_quality.data.targets
-        except Exception as e:
-            logger.warning(f"UCI fetch failed, using local/sklearn fallback: {e}")
-            # Fallback: try sklearn wine dataset (different dataset)
-            # We'll create a local copy from known source
-            df = self._load_wine_quality_local()
+        """Load the bundled Wine Quality records, or fetch them from UCI."""
+        packaged_path = self.data_dir / "winequality.csv"
+        if packaged_path.exists():
+            df = pd.read_csv(packaged_path)
+        else:
+            try:
+                wine_quality = fetch_ucirepo(id=186)
+                df = pd.DataFrame(wine_quality.data.features)
+                df['quality'] = wine_quality.data.targets
+            except Exception as e:
+                logger.warning(f"UCI fetch failed, using local red-wine fallback: {e}")
+                df = self._load_wine_quality_local()
 
         self._validate_dataset(df, 'wine_quality', 'quality', 'regression')
         self._datasets['wine_quality'] = df
@@ -257,3 +258,162 @@ class DataHandler:
         X = df[info.feature_columns]
         y = df[info.target_column]
         return X, y
+
+    def load_custom_csv(
+        self,
+        file_path: str,
+        name: Optional[str] = None,
+        target_column: Optional[str] = None,
+        task_type: Optional[str] = None,
+        sep: Optional[str] = None
+    ) -> pd.DataFrame:
+        """
+        Load a custom CSV dataset with validation.
+
+        Args:
+            file_path: Path to the CSV file
+            name: Optional name for the dataset (defaults to filename stem)
+            target_column: Optional target column name (auto-detected if not provided)
+            task_type: Optional task type (auto-detected if not provided)
+            sep: Optional separator (auto-detected if not provided)
+
+        Returns:
+            Loaded DataFrame
+        """
+        path = Path(file_path)
+        if not path.exists():
+            raise DatasetNotFoundError(f"File not found: {file_path}")
+
+        if not path.suffix.lower() == '.csv':
+            raise InvalidFileFormatError(f"Only CSV files supported, got: {path.suffix}")
+
+        # Determine dataset name
+        if name is None:
+            name = path.stem
+        name = "".join(c for c in name if c.isalnum() or c in '_-').lower()
+
+        # Try reading with different separators
+        df = None
+        separators = [sep] if sep else [',', ';', '\t', '|']
+
+        for s in separators:
+            try:
+                df = pd.read_csv(file_path, sep=s)
+                if len(df.columns) > 1:
+                    break
+            except Exception:
+                continue
+
+        if df is None or len(df.columns) < 2:
+            raise InvalidFileFormatError("Could not parse CSV file with any standard separator")
+
+        # Validate dataset structure
+        self._validate_custom_dataset(df, name)
+
+        # Auto-detect target column if not provided
+        if target_column is None:
+            target_column = self._detect_target_column(df)
+
+        # Auto-detect task type if not provided
+        if task_type is None:
+            task_type = self._detect_task_type(df, target_column)
+
+        # Validate with detected/provided target and task type
+        self._validate_dataset(df, name, target_column, task_type)
+        self._datasets[name] = df
+
+        logger.info(f"Loaded custom dataset '{name}': {len(df)} samples, {len(df.columns)} columns, task={task_type}")
+        return df
+
+    def _validate_custom_dataset(self, df: pd.DataFrame, name: str) -> None:
+        """Validate custom dataset structure."""
+        if df.empty:
+            raise EmptyDatasetError(f"Dataset '{name}' is empty")
+
+        if len(df.columns) < 2:
+            raise InvalidFileFormatError(f"Dataset '{name}' must have at least 2 columns")
+
+        # Check for duplicate column names
+        if df.columns.duplicated().any():
+            raise InvalidFileFormatError(f"Dataset '{name}' has duplicate column names")
+
+        # Check for at least some numeric columns
+        numeric_cols = df.select_dtypes(include=[np.number]).columns
+        if len(numeric_cols) == 0:
+            raise InvalidDataTypeError(f"Dataset '{name}' has no numeric columns")
+
+        # Check for reasonable size
+        if len(df) > 100000:
+            raise InvalidFileFormatError(f"Dataset '{name}' too large (max 100,000 rows)")
+
+        # Check for missing values (warn only)
+        missing = df.isnull().sum().sum()
+        if missing > 0:
+            logger.warning(f"Dataset '{name}' has {missing} missing values")
+
+        # Check for duplicates (warn only)
+        duplicates = df.duplicated().sum()
+        if duplicates > 0:
+            logger.warning(f"Dataset '{name}' has {duplicates} duplicate rows")
+
+    def _detect_target_column(self, df: pd.DataFrame) -> str:
+        """Auto-detect target column based on common names."""
+        potential_targets = ['target', 'label', 'class', 'y', 'outcome', 'quality', 'diagnosis', 'species']
+
+        for col in potential_targets:
+            if col in df.columns:
+                return col
+
+        # If no common name found, use last column
+        return df.columns[-1]
+
+    def _detect_task_type(self, df: pd.DataFrame, target_column: str) -> str:
+        """Auto-detect task type based on target column characteristics."""
+        target_series = df[target_column]
+        unique_count = target_series.nunique()
+
+        # If target is object type or low cardinality numeric -> classification
+        if target_series.dtype == 'object':
+            return 'classification'
+        elif target_series.dtype in ['int64', 'float64']:
+            if unique_count <= 20:
+                return 'classification'
+            else:
+                return 'regression'
+        else:
+            return 'regression'
+
+    def get_dataset_preview(self, name: str, n_rows: int = 5) -> Dict[str, Any]:
+        """Get comprehensive dataset preview with statistics."""
+        if name not in self._datasets:
+            raise DatasetError(f"Dataset '{name}' not loaded")
+
+        df = self._datasets[name]
+
+        missing = df.isnull().sum()
+        missing_pct = (missing / len(df) * 100).round(2)
+        duplicates = df.duplicated().sum()
+        numeric_cols = df.select_dtypes(include=[np.number]).columns.tolist()
+        categorical_cols = df.select_dtypes(exclude=[np.number]).columns.tolist()
+
+        info = self._dataset_info.get(name)
+
+        return {
+            'columns': df.columns.tolist(),
+            'dtypes': {col: str(dtype) for col, dtype in df.dtypes.items()},
+            'head': df.head(n_rows).to_dict('records'),
+            'tail': df.tail(n_rows).to_dict('records'),
+            'shape': list(df.shape),
+            'missing_values': missing.to_dict(),
+            'missing_percentages': missing_pct.to_dict(),
+            'duplicates': int(duplicates),
+            'numeric_columns': numeric_cols,
+            'categorical_columns': categorical_cols,
+            'describe': df.describe(include='all').to_dict(),
+            'task_type': info.task_type if info else 'unknown',
+            'target_column': info.target_column if info else None
+        }
+
+    def list_loaded_datasets(self) -> List[str]:
+        """List all loaded dataset names."""
+        return list(self._datasets.keys())

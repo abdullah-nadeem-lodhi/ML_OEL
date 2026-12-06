@@ -104,6 +104,21 @@ class TestModelTrainer:
         assert 'logistic_regression' in model_trainer.trained_models
         assert model is not None
 
+    def test_mlp_tracks_training_loss_and_validation(self, model_trainer, classification_data):
+        X, y = classification_data
+        model = model_trainer.train(
+            'mlp',
+            X,
+            y,
+            'classification',
+            hyperparameters={'max_iter': 80},
+            random_state=42,
+        )
+
+        assert model.n_iter_ <= 80
+        assert len(model.loss_curve_) == model.n_iter_
+        assert model.validation_scores_
+
     def test_train_clustering(self, model_trainer, clustering_data):
         """Test training clustering model."""
         X = clustering_data

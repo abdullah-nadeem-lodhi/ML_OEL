@@ -3,9 +3,12 @@
 import pytest
 import numpy as np
 import pandas as pd
+import joblib
 from pathlib import Path
+from sklearn.ensemble import RandomForestRegressor
 from unittest.mock import patch, MagicMock
 
+from src.feature_engineer import FeatureEngineer
 from src.ml_pipeline import MLPipeline, PipelineConfig
 from src.data_handler import DataHandler
 from src.exceptions import PipelineError
@@ -95,6 +98,8 @@ class TestMLPipeline:
 
     def test_run_all_pipelines(self, pipeline):
         """Test running all pipelines."""
+        pipeline.config.save_models = True
+        pipeline.config.save_reports = True
         with patch('src.data_handler.fetch_ucirepo') as mock_fetch:
             mock_data = MagicMock()
             mock_data.data.features = pd.DataFrame({
@@ -119,6 +124,24 @@ class TestMLPipeline:
         assert 'breast_cancer' in results
         assert 'iris' in results
         assert pipeline._is_fitted
+        for dataset_name, result in results.items():
+            assert all(Path(path).exists() for path in result.model_paths.values())
+            assert Path(result.feature_engineer_path).exists()
+            assert all(
+                Path(path).name == f"{model_name}_{dataset_name}.joblib"
+                for model_name, path in result.model_paths.items()
+            )
+        assert (pipeline.evaluator.reports_dir / 'iris_evaluation_report.md').exists()
+
+        wine_result = results['wine_quality']
+        forest_path = wine_result.model_paths['random_forest']
+        forest = joblib.load(forest_path)
+        assert isinstance(forest, RandomForestRegressor)
+        feature_engineer = FeatureEngineer.load(wine_result.feature_engineer_path)
+        X_new = pipeline.data_handler._datasets['wine_quality'].drop(columns=['quality']).head(3)
+        expected = forest.predict(feature_engineer.transform(X_new))
+        actual = pipeline.predict('wine_quality', X_new, 'random_forest')
+        np.testing.assert_allclose(actual, expected)
 
     def test_get_summary(self, pipeline):
         """Test getting pipeline summary."""

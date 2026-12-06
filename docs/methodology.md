@@ -5,9 +5,11 @@
 ### Wine Quality Dataset
 - **Source**: UCI Machine Learning Repository (ID: 186)
 - **Task**: Regression - predict quality score (3-9) from 11 physicochemical features
-- **Size**: 1,599 samples (red wine)
+- **Size**: 6,497 samples; the combined red and white records are bundled at `data/raw/winequality.csv`
 - **Features**: Fixed acidity, volatile acidity, citric acid, residual sugar, chlorides, free sulfur dioxide, total sulfur dioxide, density, pH, sulphates, alcohol
 - **Target**: Quality (integer 3-9)
+- **Fallback if the bundled CSV is absent**: The local UCI fallback is the 1,599-row red-wine
+  subset and is not equivalent to the combined-data experiment.
 
 ### Breast Cancer Wisconsin Diagnostic Dataset
 - **Source**: scikit-learn (load_breast_cancer)
@@ -36,7 +38,11 @@ Each dataset undergoes validation on load:
 ### 2. Train/Test Splitting
 - **Regression (Wine)**: Random split (80/20), fixed random_state=42
 - **Classification (Cancer)**: Stratified split (80/20) preserving class distribution
-- **Clustering (Iris)**: No split - use all data for unsupervised learning
+- **Clustering (Iris pipeline)**: The predefined pipeline fits all 150 unlabeled feature rows;
+  species labels are retained only for external cluster diagnostics.
+- **Reported held-out experiments**: The reproducible comparison in
+  [experiment-results.md](experiment-results.md) uses 80/20 splits for all three datasets;
+  K-Means is fitted on 120 Iris rows and evaluated on 30 held-out rows.
 
 ### 3. Feature Engineering Pipeline
 
@@ -146,7 +152,12 @@ Implementation:
 ### Model Comparison
 - Primary sort metric: R² (regression), F1 (classification), Silhouette (clustering)
 - CV scores reported when hyperparameter tuning enabled
-- Best model selected on validation metric, not test set
+- Regression and classification comparison metrics are computed on their held-out test
+  partitions; the displayed best model is selected from those results. For an unbiased
+  final model-selection estimate, use nested cross-validation or a separate untouched test set.
+- The predefined Iris pipeline tunes its K-Means cluster count using the full dataset's
+  silhouette score; the held-out K-Means result in `experiment-results.md` instead fixes
+  `k=3` and reports the separate 30-row evaluation partition.
 
 ## Visualization Strategy
 
@@ -193,7 +204,7 @@ python run.py run --dataset all --tune --random-state 42
 ## Quality Assurance
 
 ### Unit Testing
-- 100+ tests covering all components
+- 117 pytest tests covering all components, API workflows, and validation paths
 - Synthetic fixtures for fast execution
 - Exception handling verification
 - Integration tests for full pipelines

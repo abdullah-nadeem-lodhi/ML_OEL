@@ -294,6 +294,7 @@ class TestEvaluator:
         content = Path(path).read_text()
         assert "model2" in content
         assert "0.9" in content
+        assert all(line == line.rstrip() for line in content.splitlines())
 
     def test_metrics_to_dict(self):
         """Test metrics containers to_dict method."""
